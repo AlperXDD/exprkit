@@ -12,7 +12,12 @@ from exprkit.repl import format_number, run_lines
 def test_tokenizer_numbers_and_ops():
     kinds = [(t.kind, t.text) for t in tokenize("1_000 + .5e-1**x")]
     assert kinds == [
-        ("NUM", "1000"), ("OP", "+"), ("NUM", ".5e-1"), ("OP", "**"), ("NAME", "x"), ("EOF", ""),
+        ("NUM", "1000"),
+        ("OP", "+"),
+        ("NUM", ".5e-1"),
+        ("OP", "**"),
+        ("NAME", "x"),
+        ("EOF", ""),
     ]
 
 
@@ -21,8 +26,8 @@ def test_tokenizer_numbers_and_ops():
     [
         ("1 + 2 * 3", 7),
         ("(1 + 2) * 3", 9),
-        ("2 ^ 3 ^ 2", 512),      # right associative
-        ("-2 ^ 2", -4),           # unary binds looser than ^
+        ("2 ^ 3 ^ 2", 512),  # right associative
+        ("-2 ^ 2", -4),  # unary binds looser than ^
         ("2 ** -1", 0.5),
         ("10 % 4 - 7 / 2", -1.5),
         ("3 > 2 == 1", 1),

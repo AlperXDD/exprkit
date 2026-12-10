@@ -22,37 +22,46 @@ class Var:
 @dataclass(frozen=True)
 class Unary:
     op: str
-    operand: "Node"
+    operand: Node
 
 
 @dataclass(frozen=True)
 class Binary:
     op: str
-    left: "Node"
-    right: "Node"
+    left: Node
+    right: Node
 
 
 @dataclass(frozen=True)
 class Call:
     name: str
-    args: tuple["Node", ...]
+    args: tuple[Node, ...]
     pos: int
 
 
 @dataclass(frozen=True)
 class Assign:
     name: str
-    value: "Node"
+    value: Node
 
 
 Node = Union[Num, Var, Unary, Binary, Call, Assign]
 
 # binding power: (left, right). Right-assoc ops have right < left.
 _INFIX = {
-    "==": (10, 11), "!=": (10, 11), "<": (10, 11), ">": (10, 11), "<=": (10, 11), ">=": (10, 11),
-    "+": (20, 21), "-": (20, 21),
-    "*": (30, 31), "/": (30, 31), "%": (30, 31),
-    "^": (51, 50), "**": (51, 50),
+    "==": (10, 11),
+    "!=": (10, 11),
+    "<": (10, 11),
+    ">": (10, 11),
+    "<=": (10, 11),
+    ">=": (10, 11),
+    "+": (20, 21),
+    "-": (20, 21),
+    "*": (30, 31),
+    "/": (30, 31),
+    "%": (30, 31),
+    "^": (51, 50),
+    "**": (51, 50),
 }
 _PREFIX_BP = 40  # binds looser than ^, so -2^2 == -4
 
