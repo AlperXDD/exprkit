@@ -49,6 +49,8 @@ Node = Union[Num, Var, Unary, Binary, Call, Assign]
 
 # binding power: (left, right). Right-assoc ops have right < left.
 _INFIX = {
+    "or": (4, 5),
+    "and": (6, 7),
     "==": (10, 11),
     "!=": (10, 11),
     "<": (10, 11),
@@ -64,6 +66,12 @@ _INFIX = {
     "**": (51, 50),
 }
 _PREFIX_BP = 40  # binds looser than ^, so -2^2 == -4
+_NOT_BP = 8  # `not a == b` means `not (a == b)`
+KEYWORDS = frozenset({"and", "or", "not"})
+
+
+def _is_infix(tok: Token) -> bool:
+    return (tok.kind == "OP" or (tok.kind == "NAME" and tok.text in ("and", "or"))) and tok.text in _INFIX
 
 
 class Parser:
@@ -88,7 +96,7 @@ class Parser:
 
     def parse(self) -> Node:
         # assignment: NAME '=' expr  (only at top level)
-        if self.tok.kind == "NAME" and self.tokens[self.i + 1].text == "=":
+        if self.tok.kind == "NAME" and self.tok.text not in KEYWORDS and self.tokens[self.i + 1].text == "=":
             name = self.advance().text
             self.advance()
             node: Node = Assign(name, self.expr(0))
@@ -100,7 +108,7 @@ class Parser:
 
     def expr(self, min_bp: int) -> Node:
         left = self.prefix()
-        while self.tok.kind == "OP" and self.tok.text in _INFIX:
+        while _is_infix(self.tok):
             lbp, rbp = _INFIX[self.tok.text]
             if lbp < min_bp:
                 break
@@ -115,6 +123,10 @@ class Parser:
                 return Num(float(tok.text))
             except ValueError:
                 raise ExprError(f"malformed number {tok.text!r}", tok.pos) from None
+        if tok.kind == "NAME" and tok.text == "not":
+            return Unary("not", self.expr(_NOT_BP))
+        if tok.kind == "NAME" and tok.text in KEYWORDS:
+            raise ExprError(f"unexpected keyword {tok.text!r}", tok.pos)
         if tok.kind == "NAME":
             if self.tok.kind == "LPAREN":
                 self.advance()
