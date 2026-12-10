@@ -38,12 +38,53 @@ error: division by zero
 | Numbers | `42`, `3.14`, `.5`, `1e-3`, `1_000_000` |
 | Arithmetic | `+ - * / %`, power `^` or `**` (right-associative) |
 | Comparison | `== != < > <= >=` → `1` or `0` |
+| Logic | `and`, `or`, `not` (short-circuit, result `1` or `0`) |
+| Conditional | `if(condition, then, else)` — only the chosen branch is evaluated |
 | Grouping | `( )` |
 | Variables | `x`, assignment `x = expr` (top level), `_` = last result in the REPL |
 | Constants | `pi`, `e`, `tau` |
 | Functions | `abs min max round sqrt exp ln log log10 sin cos tan asin acos atan floor ceil hypot` |
 
-Precedence follows math conventions: `-2^2 == -4`, `2^3^2 == 512`.
+Precedence follows math conventions: `-2^2 == -4`, `2^3^2 == 512`. Logic binds loosest:
+`not a == b` is `not (a == b)`, and `and` binds tighter than `or`. Because evaluation
+short-circuits, `qty > 0 and 100 / qty < 10` is safe when `qty` is 0.
+
+```text
+$ exprkit
+> qty = 12
+12
+> unit = 4.5
+4.5
+> if(qty >= 10, unit * qty * 0.9, unit * qty)
+48.6
+> qty > 0 and 100 / qty < 10
+1
+```
+
+## Formulas from users: parse once, validate early
+
+`Expression` parses a formula once, tells you which variables it needs, and checks it against
+what your app can provide — so a typo is rejected when the user saves the formula, not at 3 a.m.
+when the nightly job runs it:
+
+```python
+from exprkit import Expression, ExprError
+
+formula = Expression("price * qantity + shipping")
+sorted(formula.names)        # ['price', 'qantity', 'shipping']
+
+try:
+    formula.validate(variables=["price", "quantity", "shipping"])
+except ExprError as err:
+    print(err, err.pos)      # unknown variable 'qantity' at position 8   8
+
+total = Expression("price * quantity + shipping")
+for order in orders:          # the AST is reused, nothing is re-parsed
+    total(price=order.price, quantity=order.qty, shipping=4.99)
+```
+
+`validate()` also accepts your custom `functions`; call-time functions are passed with
+`expr(functions={...}, **variables)`.
 
 ## Safety
 
