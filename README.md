@@ -71,15 +71,15 @@ when the nightly job runs it:
 from exprkit import Expression, ExprError
 
 formula = Expression("price * qantity + shipping")
-sorted(formula.names)        # ['price', 'qantity', 'shipping']
+sorted(formula.names)  # ['price', 'qantity', 'shipping']
 
 try:
     formula.validate(variables=["price", "quantity", "shipping"])
 except ExprError as err:
-    print(err, err.pos)      # unknown variable 'qantity' at position 8   8
+    print(err, err.pos)  # unknown variable 'qantity' at position 8   8
 
 total = Expression("price * quantity + shipping")
-for order in orders:          # the AST is reused, nothing is re-parsed
+for order in orders:  # the AST is reused, nothing is re-parsed
     total(price=order.price, quantity=order.qty, shipping=4.99)
 ```
 
