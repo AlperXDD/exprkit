@@ -1,5 +1,11 @@
 # exprkit
 
+[![CI](https://github.com/AlperXDD/exprkit/actions/workflows/ci.yml/badge.svg)](https://github.com/AlperXDD/exprkit/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)
+![Dependencies](https://img.shields.io/badge/dependencies-0-success)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
 A safe math expression evaluator for Python. User-supplied formulas (pricing rules, spreadsheet-like
 fields, config values) get parsed into an AST and evaluated by a tiny interpreter — `eval()` is never
 involved, so there is nothing to escape from.
@@ -7,12 +13,12 @@ involved, so there is nothing to escape from.
 ```python
 from exprkit import evaluate, Evaluator
 
-evaluate("2 * pi * r", r=1.5)            # 9.42477796076938
+evaluate("2 * pi * r", r=1.5)  # 9.42477796076938
 evaluate("max(price * 0.9, price - 5)", price=40)  # 36.0
 
 ev = Evaluator(functions={"vat": lambda x: x * 1.2})
 ev.eval("base = 120")
-ev.eval("vat(base) - 10")                # 134.0
+ev.eval("vat(base) - 10")  # 134.0
 ```
 
 ```text
