@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "exprkit"
-version = "0.1.0"
+version = "0.2.0"
 description = "A safe math expression evaluator with a Pratt parser — no eval()."
 readme = "README.md"
 license = { text = "MIT" }
@@ -22,7 +22,8 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
-testpaths = ["tests"]
+testpaths = ["tests", "src"]
+addopts = "--doctest-modules"
 
 [tool.ruff]
 line-length = 110
