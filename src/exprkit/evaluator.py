@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import difflib
 import math
 import operator
 from collections.abc import Callable, Iterable, Mapping
+from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 
 from .lexer import ExprError
 from .parser import Assign, Binary, Call, Node, Num, Unary, Var, parse
@@ -13,21 +15,45 @@ MAX_EXPONENT = 10_000
 
 
 def _round(x: float, digits: float = 0) -> float:
+    """Round half away from zero, on the number as written, like a spreadsheet does.
+
+    Python's round() gives round(2.5) == 2 and round(0.125, 2) == 0.12, which looks like a bug
+    to anyone typing a formula.
+
+    >>> _round(2.5), _round(-2.5), _round(0.125, 2), _round(1250, -2)
+    (3.0, -3.0, 0.13, 1300.0)
+    """
     if digits != int(digits):
         raise ValueError("digits must be a whole number")
-    return round(x, int(digits))
+    digits = int(digits)
+    try:
+        exact = Decimal(repr(float(x)))
+        step = Decimal(1).scaleb(-digits)
+        return float(exact.quantize(step, rounding=ROUND_HALF_UP, context=_ROUNDING))
+    except InvalidOperation:  # far more digits than a float has: nothing to round
+        return round(x, digits)
+
+
+_ROUNDING = Context(prec=60)
 
 
 def _min(*args: float) -> float:
     if not args:
-        raise ValueError("min() needs at least one argument")
+        raise ValueError("needs at least one argument")
     return min(args)
 
 
 def _max(*args: float) -> float:
     if not args:
-        raise ValueError("max() needs at least one argument")
+        raise ValueError("needs at least one argument")
     return max(args)
+
+
+def _unknown(kind: str, name: str, known: Iterable[str], pos: int | None) -> ExprError:
+    """`unknown variable 'qyt'; did you mean qty?`"""
+    close = difflib.get_close_matches(name, sorted(set(known)), n=1, cutoff=0.6)
+    hint = f"; did you mean {close[0]}?" if close else ""
+    return ExprError(f"unknown {kind} {name!r}{hint}", pos)
 
 
 def _clamp(x: float, lo: float, hi: float) -> float:
@@ -125,7 +151,7 @@ class Evaluator:
             try:
                 return self.variables[node.name]
             except KeyError:
-                raise ExprError(f"unknown variable {node.name!r}", node.pos) from None
+                raise _unknown("variable", node.name, self.variables, node.pos) from None
         if isinstance(node, Unary):
             value = self.visit(node.operand)
             if node.op == "not":
@@ -154,7 +180,7 @@ class Evaluator:
         if isinstance(node, Call):
             fn = self.functions.get(node.name)
             if fn is None:
-                raise ExprError(f"unknown function {node.name!r}", node.pos)
+                raise _unknown("function", node.name, [*self.functions, "if"], node.pos)
             args = [self.visit(a) for a in node.args]
             return _call(fn, node.name, node.pos, args)
         if isinstance(node, Assign):
@@ -184,7 +210,7 @@ def _compile(node: Node, functions: Mapping[str, Callable[..., float]]) -> Compi
             except KeyError:
                 if constant is not None:
                     return constant
-                raise ExprError(f"unknown variable {name!r}", pos) from None
+                raise _unknown("variable", name, env, pos) from None
 
         return var
     if isinstance(node, Unary):
@@ -220,7 +246,7 @@ def _compile(node: Node, functions: Mapping[str, Callable[..., float]]) -> Compi
     if isinstance(node, Call):
         fn = functions.get(node.name)
         if fn is None:
-            raise ExprError(f"unknown function {node.name!r}", node.pos)
+            raise _unknown("function", node.name, [*functions, "if"], node.pos)
         args = [_compile(a, functions) for a in node.args]
         fname, pos = node.name, node.pos
 
@@ -278,9 +304,9 @@ class Expression:
         allowed_fns = set(functions) | set(DEFAULT_FUNCTIONS) | {"if"}
         for node in sorted(_walk(self.tree), key=lambda n: getattr(n, "pos", -1)):
             if isinstance(node, Var) and node.name not in allowed_vars:
-                raise ExprError(f"unknown variable {node.name!r}", node.pos)
+                raise _unknown("variable", node.name, allowed_vars, node.pos)
             if isinstance(node, Call) and node.name not in allowed_fns:
-                raise ExprError(f"unknown function {node.name!r}", node.pos)
+                raise _unknown("function", node.name, allowed_fns, node.pos)
 
     def __call__(
         self, functions: Mapping[str, Callable[..., float]] | None = None, **variables: float
