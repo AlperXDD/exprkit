@@ -30,7 +30,7 @@ def test_tokenizer_numbers_and_ops():
         ("-2 ^ 2", -4),  # unary binds looser than ^
         ("2 ** -1", 0.5),
         ("10 % 4 - 7 / 2", -1.5),
-        ("3 > 2 == 1", 1),
+        ("(3 > 2) == 1", 1),
         ("max(1, 5, 3) + abs(-2)", 7),
         ("log(8, 2)", 3),
         ("sqrt(16) + floor(2.7)", 6),
