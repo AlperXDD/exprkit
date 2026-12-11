@@ -11,11 +11,37 @@ from .parser import Assign, Binary, Call, Node, Num, Unary, Var, parse
 
 MAX_EXPONENT = 10_000
 
+
+def _round(x: float, digits: float = 0) -> float:
+    if digits != int(digits):
+        raise ValueError("digits must be a whole number")
+    return round(x, int(digits))
+
+
+def _min(*args: float) -> float:
+    if not args:
+        raise ValueError("min() needs at least one argument")
+    return min(args)
+
+
+def _max(*args: float) -> float:
+    if not args:
+        raise ValueError("max() needs at least one argument")
+    return max(args)
+
+
+def _clamp(x: float, lo: float, hi: float) -> float:
+    if lo > hi:
+        raise ValueError(f"lower bound {lo:g} is above upper bound {hi:g}")
+    return min(max(x, lo), hi)
+
+
 DEFAULT_FUNCTIONS: dict[str, Callable[..., float]] = {
     "abs": abs,
-    "min": min,
-    "max": max,
-    "round": round,
+    "min": _min,
+    "max": _max,
+    "clamp": _clamp,
+    "round": _round,
     "sqrt": math.sqrt,
     "exp": math.exp,
     "ln": math.log,
@@ -40,6 +66,17 @@ def _pow(a: float, b: float) -> float:
     return a**b
 
 
+def _finite(value: float) -> float:
+    """Results must be real, finite numbers: 1e308 * 10 is an overflow, not inf."""
+    if isinstance(value, complex):
+        raise ExprError("result is not a real number")
+    if math.isinf(value):
+        raise ExprError("numeric overflow")
+    if math.isnan(value):
+        raise ExprError("result is not a number")
+    return value
+
+
 _BINARY: dict[str, Callable[[float, float], float]] = {
     "+": operator.add,
     "-": operator.sub,
@@ -54,6 +91,19 @@ _BINARY: dict[str, Callable[[float, float], float]] = {
     "<=": lambda a, b: float(a <= b),
     ">=": lambda a, b: float(a >= b),
 }
+
+
+def _call(fn: Callable[..., float], name: str, pos: int, args: list[float]) -> float:
+    try:
+        result = float(fn(*args))
+    except (TypeError, ValueError) as exc:
+        raise ExprError(f"{name}(): {exc}", pos) from None
+    except OverflowError:
+        raise ExprError(f"{name}(): numeric overflow", pos) from None
+    try:
+        return _finite(result)
+    except ExprError as exc:
+        raise ExprError(f"{name}(): {exc.args[0]}", pos) from None
 
 
 class Evaluator:
@@ -95,9 +145,7 @@ class Evaluator:
                 raise ExprError("division by zero") from None
             except OverflowError:
                 raise ExprError("numeric overflow") from None
-            if isinstance(result, complex):
-                raise ExprError("result is not a real number")
-            return result
+            return _finite(result)
         if isinstance(node, Call) and node.name == "if" and "if" not in self.functions:
             if len(node.args) != 3:
                 raise ExprError("if() takes exactly 3 arguments: condition, then, else", node.pos)
@@ -108,10 +156,7 @@ class Evaluator:
             if fn is None:
                 raise ExprError(f"unknown function {node.name!r}", node.pos)
             args = [self.visit(a) for a in node.args]
-            try:
-                return float(fn(*args))
-            except (TypeError, ValueError) as exc:
-                raise ExprError(f"{node.name}(): {exc}", node.pos) from None
+            return _call(fn, node.name, node.pos, args)
         if isinstance(node, Assign):
             if node.name in DEFAULT_CONSTANTS:
                 raise ExprError(f"cannot assign to constant {node.name!r}")
@@ -164,9 +209,7 @@ def _compile(node: Node, functions: Mapping[str, Callable[..., float]]) -> Compi
                 raise ExprError("division by zero") from None
             except OverflowError:
                 raise ExprError("numeric overflow") from None
-            if isinstance(result, complex):
-                raise ExprError("result is not a real number")
-            return result
+            return _finite(result)
 
         return binary
     if isinstance(node, Call) and node.name == "if" and "if" not in functions:
@@ -182,10 +225,7 @@ def _compile(node: Node, functions: Mapping[str, Callable[..., float]]) -> Compi
         fname, pos = node.name, node.pos
 
         def call(env: Mapping[str, float]) -> float:
-            try:
-                return float(fn(*[a(env) for a in args]))
-            except (TypeError, ValueError) as exc:
-                raise ExprError(f"{fname}(): {exc}", pos) from None
+            return _call(fn, fname, pos, [a(env) for a in args])
 
         return call
     if isinstance(node, Assign):
