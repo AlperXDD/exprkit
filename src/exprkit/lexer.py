@@ -11,7 +11,19 @@ class ExprError(ValueError):
 
     def __init__(self, message: str, pos: int | None = None) -> None:
         super().__init__(message if pos is None else f"{message} at position {pos}")
+        self.message = message
         self.pos = pos
+
+    def caret(self, src: str, indent: str = "  ") -> str:
+        """The source with a ``^`` under the error position (just the source if there is none).
+
+        >>> print(ExprError("unexpected '*'", 4).caret("2 + * 3"))
+          2 + * 3
+              ^
+        """
+        if self.pos is None:
+            return indent + src
+        return f"{indent}{src}\n{indent}{' ' * self.pos}^"
 
 
 @dataclass(frozen=True)
@@ -35,6 +47,10 @@ def tokenize(src: str) -> Iterator[Token]:
             start = i
             while i < n and (src[i].isdigit() or src[i] in "._"):
                 i += 1
+            mantissa = src[start:i]
+            if "__" in mantissa or mantissa.endswith("_") or "_." in mantissa or "._" in mantissa:
+                # same rule as Python: one underscore, only between digits
+                raise ExprError(f"malformed number {mantissa!r}", start)
             if i < n and src[i] in "eE":
                 j = i + 1
                 if j < n and src[j] in "+-":

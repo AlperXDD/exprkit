@@ -36,7 +36,9 @@ def run_lines(lines: Iterable[str], out: TextIO, interactive: bool = False) -> i
                 print(format_number(result), file=out)
             except ExprError as exc:
                 errors += 1
-                print(f"error: {exc}", file=out)
+                print(f"error: {exc.message}", file=out)
+                if exc.pos is not None:
+                    print(exc.caret(line), file=out)
         if interactive:
             out.write("> ")
             out.flush()
