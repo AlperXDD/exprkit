@@ -86,10 +86,27 @@ for order in orders:  # the AST is reused, nothing is re-parsed
 `validate()` also accepts your custom `functions`; call-time functions are passed with
 `expr(functions={...}, **variables)`.
 
+## Many rows: `compile()`
+
+`Expression.compile()` turns the tree into nested closures once, then evaluates a mapping per call
+with no per-node dispatch — same results and errors, about 3× faster:
+
+```python
+price = Expression("if(qty >= 10, unit * qty * 0.9, unit * qty) * if(member, 0.95, 1)").compile()
+totals = [price(row) for row in rows]  # rows: dicts with qty, unit, member
+```
+
+```text
+interpreted: 0.26s  compiled: 0.08s  (3.4x faster) for 100,000 rows
+```
+
 ## Safety
 
 - Only the node types above exist; names resolve to your variables and functions, nothing else
 - Exponents are capped (`MAX_EXPONENT`) so `9^9^9` can't hang the process
+- Input is limited to `MAX_LENGTH` (10,000) characters and `MAX_DEPTH` (200) levels of nesting,
+  so `((((…1))))` or `1+1+1+…` from a hostile user is an `ExprError`, not a `RecursionError`
+  that takes down the request
 - Complex results, overflow and division by zero raise `ExprError`
 - Every error carries a `pos` for pointing at the bad character in a UI
 

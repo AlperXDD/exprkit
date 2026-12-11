@@ -5,4 +5,4 @@ from .lexer import ExprError
 from .parser import parse
 
 __all__ = ["Evaluator", "ExprError", "Expression", "evaluate", "parse"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

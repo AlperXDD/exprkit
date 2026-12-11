@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "exprkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "A safe math expression evaluator with a Pratt parser — no eval()."
 readme = "README.md"
 license = { text = "MIT" }
