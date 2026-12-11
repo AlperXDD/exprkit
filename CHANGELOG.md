@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-12
+
+### Added
+- Did-you-mean for unknown variables and functions (`unknown variable 'qyt'; did you mean
+  qty?`), in evaluation, `Expression.validate()` and compiled formulas.
+- `ExprError.message` (text without the position) and `ExprError.caret(src)`; the REPL prints a
+  caret under the error.
+- Clearer syntax errors: an unclosed `(` is reported at the `(`, a stray `)` as having no match,
+  `2x` as a missing operator (`write 2 * x`), and an expression that stops short as such.
+
+### Changed
+- `round()` rounds half away from zero on the decimal value, like a spreadsheet: `round(2.5)`
+  is now `3` (was `2`) and `round(0.125, 2)` is `0.13` (was `0.12`).
+
+### Fixed
+- Misplaced underscores in numbers (`1__000`, `1_`, `1_.5`) were silently accepted; they are
+  now a `malformed number` error, as in Python.
+- `max()` with no arguments said "max(): max() needs at least one argument".
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

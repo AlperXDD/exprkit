@@ -79,6 +79,38 @@ $ exprkit
 1
 ```
 
+### Errors that point at the problem
+
+A formula typed by a person usually fails on a typo. Errors carry the position, and the REPL
+draws a caret under it; unknown names get a did-you-mean from the variables and functions in
+scope, and an unclosed `(` is reported where it opens, not at the end of the line:
+
+```text
+$ exprkit
+> qty = 12
+12
+> qyt * 4.5
+error: unknown variable 'qyt'; did you mean qty?
+  qyt * 4.5
+  ^
+> round(2.5) + round(0.125, 2)
+3.13
+> max(qty, (2 + 3)
+error: '(' is never closed
+  max(qty, (2 + 3)
+     ^
+> 2qty
+error: missing operator before 'qty' (write 2 * qty)
+  2qty
+   ^
+```
+
+`ExprError.message` is the text without the position and `ExprError.caret(src)` draws the two
+lines, for showing the same thing in your own UI.
+
+`round()` rounds half away from zero on the number as written, the way spreadsheets do:
+`round(2.5)` is `3` and `round(0.125, 2)` is `0.13` (Python's own `round` gives `2` and `0.12`).
+
 ## Formulas from users: parse once, validate early
 
 `Expression` parses a formula once, tells you which variables it needs, and checks it against
