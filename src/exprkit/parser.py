@@ -92,11 +92,23 @@ class Parser:
         self.i += 1
         return tok
 
-    def expect(self, kind: str) -> Token:
-        if self.tok.kind != kind:
-            got = self.tok.text or "end of input"
-            raise ExprError(f"expected {kind.lower()}, got {got!r}", self.tok.pos)
-        return self.advance()
+    def close(self, opener: Token) -> None:
+        """Consume the ')' matching `opener`, or explain what's in the way."""
+        if self.tok.kind == "RPAREN":
+            self.advance()
+            return
+        if self.tok.kind == "EOF":
+            raise ExprError("'(' is never closed", opener.pos)
+        raise ExprError(f"expected ')' or an operator, got {self.tok.text!r}", self.tok.pos)
+
+    def _trailing(self) -> ExprError:
+        tok, before = self.tok, self.tokens[self.i - 1]
+        if tok.kind == "RPAREN":
+            return ExprError("')' has no matching '('", tok.pos)
+        if tok.kind in ("NUM", "NAME", "LPAREN") and before.kind in ("NUM", "NAME", "RPAREN"):
+            example = f" (write {before.text} * {tok.text})" if "(" not in before.text + tok.text else ""
+            return ExprError(f"missing operator before {tok.text!r}{example}", tok.pos)
+        return ExprError(f"unexpected {tok.text!r}", tok.pos)
 
     def parse(self) -> Node:
         # assignment: NAME '=' expr  (only at top level)
@@ -107,7 +119,7 @@ class Parser:
         else:
             node = self.expr(0)
         if self.tok.kind != "EOF":
-            raise ExprError(f"unexpected {self.tok.text!r}", self.tok.pos)
+            raise self._trailing()
         return node
 
     def expr(self, min_bp: int) -> Node:
@@ -140,23 +152,25 @@ class Parser:
             raise ExprError(f"unexpected keyword {tok.text!r}", tok.pos)
         if tok.kind == "NAME":
             if self.tok.kind == "LPAREN":
-                self.advance()
+                opener = self.advance()
                 args: list[Node] = []
                 if self.tok.kind != "RPAREN":
                     args.append(self.expr(0))
                     while self.tok.kind == "COMMA":
                         self.advance()
                         args.append(self.expr(0))
-                self.expect("RPAREN")
+                self.close(opener)
                 return Call(tok.text, tuple(args), tok.pos)
             return Var(tok.text, tok.pos)
         if tok.kind == "OP" and tok.text in "+-":
             return Unary(tok.text, self.expr(_PREFIX_BP))
         if tok.kind == "LPAREN":
             inner = self.expr(0)
-            self.expect("RPAREN")
+            self.close(tok)
             return inner
-        raise ExprError(f"unexpected {tok.text or 'end of input'!r}", tok.pos)
+        if tok.kind == "EOF":
+            raise ExprError("the expression ends too early", tok.pos)
+        raise ExprError(f"unexpected {tok.text!r}", tok.pos)
 
 
 def _depth(node: Node) -> int:
