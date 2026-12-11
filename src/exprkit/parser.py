@@ -71,6 +71,7 @@ MAX_LENGTH = 10_000  # characters
 _PREFIX_BP = 40  # binds looser than ^, so -2^2 == -4
 _NOT_BP = 8  # `not a == b` means `not (a == b)`
 KEYWORDS = frozenset({"and", "or", "not"})
+COMPARISONS = frozenset({"==", "!=", "<", ">", "<=", ">="})
 
 
 def _is_infix(tok: Token) -> bool:
@@ -111,12 +112,19 @@ class Parser:
 
     def expr(self, min_bp: int) -> Node:
         left = self.prefix()
+        last_compared: Node | None = None  # right side of the previous comparison in a chain
         while _is_infix(self.tok):
             lbp, rbp = _INFIX[self.tok.text]
             if lbp < min_bp:
                 break
             op = self.advance().text
-            left = Binary("^" if op == "**" else op, left, self.expr(rbp))
+            right = self.expr(rbp)
+            if op in COMPARISONS and last_compared is not None:
+                # a < b < c means (a < b) and (b < c), as in maths and Python
+                left = Binary("and", left, Binary(op, last_compared, right))
+            else:
+                left = Binary("^" if op == "**" else op, left, right)
+            last_compared = right if op in COMPARISONS else None
         return left
 
     def prefix(self) -> Node:
