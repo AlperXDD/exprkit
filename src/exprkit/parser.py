@@ -65,6 +65,9 @@ _INFIX = {
     "^": (51, 50),
     "**": (51, 50),
 }
+MAX_DEPTH = 200  # deeper trees are rejected, so hostile input can't exhaust the Python stack
+MAX_LENGTH = 10_000  # characters
+
 _PREFIX_BP = 40  # binds looser than ^, so -2^2 == -4
 _NOT_BP = 8  # `not a == b` means `not (a == b)`
 KEYWORDS = frozenset({"and", "or", "not"})
@@ -148,5 +151,36 @@ class Parser:
         raise ExprError(f"unexpected {tok.text or 'end of input'!r}", tok.pos)
 
 
+def _depth(node: Node) -> int:
+    """Tree depth without recursion (left-deep chains like 1+1+1+... are built by a loop)."""
+    deepest, stack = 0, [(node, 1)]
+    while stack:
+        current, level = stack.pop()
+        deepest = max(deepest, level)
+        if isinstance(current, Unary):
+            stack.append((current.operand, level + 1))
+        elif isinstance(current, Binary):
+            stack.extend(((current.left, level + 1), (current.right, level + 1)))
+        elif isinstance(current, Call):
+            stack.extend((arg, level + 1) for arg in current.args)
+        elif isinstance(current, Assign):
+            stack.append((current.value, level + 1))
+    return deepest
+
+
 def parse(src: str) -> Node:
-    return Parser(src).parse()
+    """Parse `src` into an AST, rejecting input that is too long or too deeply nested.
+
+    >>> parse("(" * 500 + "1" + ")" * 500)
+    Traceback (most recent call last):
+    exprkit.lexer.ExprError: expression is nested too deeply (limit 200)
+    """
+    if len(src) > MAX_LENGTH:
+        raise ExprError(f"expression is too long ({len(src)} characters, limit {MAX_LENGTH})")
+    try:
+        tree = Parser(src).parse()
+    except RecursionError:
+        raise ExprError(f"expression is nested too deeply (limit {MAX_DEPTH})") from None
+    if _depth(tree) > MAX_DEPTH:
+        raise ExprError(f"expression is nested too deeply (limit {MAX_DEPTH})")
+    return tree
