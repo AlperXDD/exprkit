@@ -37,17 +37,35 @@ error: division by zero
 | --- | --- |
 | Numbers | `42`, `3.14`, `.5`, `1e-3`, `1_000_000` |
 | Arithmetic | `+ - * / %`, power `^` or `**` (right-associative) |
-| Comparison | `== != < > <= >=` → `1` or `0` |
+| Comparison | `== != < > <= >=` → `1` or `0`; chains like `0 <= x <= 10` work as in maths |
 | Logic | `and`, `or`, `not` (short-circuit, result `1` or `0`) |
 | Conditional | `if(condition, then, else)` — only the chosen branch is evaluated |
 | Grouping | `( )` |
 | Variables | `x`, assignment `x = expr` (top level), `_` = last result in the REPL |
 | Constants | `pi`, `e`, `tau` |
-| Functions | `abs min max round sqrt exp ln log log10 sin cos tan asin acos atan floor ceil hypot` |
+| Functions | `abs min max clamp round sqrt exp ln log log10 sin cos tan asin acos atan floor ceil hypot` |
 
 Precedence follows math conventions: `-2^2 == -4`, `2^3^2 == 512`. Logic binds loosest:
 `not a == b` is `not (a == b)`, and `and` binds tighter than `or`. Because evaluation
 short-circuits, `qty > 0 and 100 / qty < 10` is safe when `qty` is 0.
+
+Results are always finite real numbers: anything that would overflow to `inf`, turn into
+`nan` or go complex is an `ExprError` instead, whether it comes from an operator or a function.
+
+```text
+>>> evaluate('3 > 2 > 1')
+1.0
+>>> evaluate('0 <= 12 <= 10')
+0.0
+>>> evaluate('clamp(140, 0, 100)')
+100.0
+>>> evaluate('round(19.999, 2)')
+20.0
+>>> evaluate('exp(1000)')
+ExprError: exp(): numeric overflow at position 0
+>>> evaluate('1e308 * 10')
+ExprError: numeric overflow
+```
 
 ```text
 $ exprkit

@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-12
+
+### Added
+- Comparison chains: `0 <= x <= 10` means `0 <= x and x <= 10`, as in maths and Python.
+- `clamp(x, lo, hi)`.
+
+### Changed
+- `3 > 2 == 1` is now `(3 > 2) and (2 == 1)` (0), not `(3 > 2) == 1` (1). Parenthesise to
+  compare a comparison's result.
+
+### Fixed
+- `3 > 2 > 1` gave 0: it compared `(3 > 2)`, i.e. 1, with 1.
+- `exp(1000)` and `floor(1e400)` leaked a raw `OverflowError`; function results that
+  overflow, or come out as `inf`/`nan`, are `ExprError`s now.
+- `1e308 * 10` quietly returned `inf` while `10 ^ 400` raised; both are "numeric overflow".
+- `round(x, 2)` failed because numbers are floats; `min(7)`/`max(7)` complained that a float
+  is not iterable.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
