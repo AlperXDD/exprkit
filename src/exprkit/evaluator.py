@@ -121,6 +121,78 @@ class Evaluator:
         raise TypeError(f"unknown node {node!r}")  # pragma: no cover
 
 
+Compiled = Callable[[Mapping[str, float]], float]
+
+
+def _compile(node: Node, functions: Mapping[str, Callable[..., float]]) -> Compiled:
+    """Turn a tree into nested closures: same semantics as Evaluator.visit, no per-node dispatch."""
+    if isinstance(node, Num):
+        value = node.value
+        return lambda env: value
+    if isinstance(node, Var):
+        name, pos = node.name, node.pos
+        constant = DEFAULT_CONSTANTS.get(name)
+
+        def var(env: Mapping[str, float]) -> float:
+            try:
+                return env[name]
+            except KeyError:
+                if constant is not None:
+                    return constant
+                raise ExprError(f"unknown variable {name!r}", pos) from None
+
+        return var
+    if isinstance(node, Unary):
+        operand = _compile(node.operand, functions)
+        if node.op == "not":
+            return lambda env: float(not operand(env))
+        if node.op == "-":
+            return lambda env: -operand(env)
+        return operand
+    if isinstance(node, Binary):
+        left, right = _compile(node.left, functions), _compile(node.right, functions)
+        if node.op == "and":
+            return lambda env: float(bool(left(env)) and bool(right(env)))
+        if node.op == "or":
+            return lambda env: float(bool(left(env)) or bool(right(env)))
+        op = _BINARY[node.op]
+
+        def binary(env: Mapping[str, float]) -> float:
+            try:
+                result = op(left(env), right(env))
+            except ZeroDivisionError:
+                raise ExprError("division by zero") from None
+            except OverflowError:
+                raise ExprError("numeric overflow") from None
+            if isinstance(result, complex):
+                raise ExprError("result is not a real number")
+            return result
+
+        return binary
+    if isinstance(node, Call) and node.name == "if" and "if" not in functions:
+        if len(node.args) != 3:
+            raise ExprError("if() takes exactly 3 arguments: condition, then, else", node.pos)
+        cond, then, other = (_compile(a, functions) for a in node.args)
+        return lambda env: then(env) if cond(env) else other(env)
+    if isinstance(node, Call):
+        fn = functions.get(node.name)
+        if fn is None:
+            raise ExprError(f"unknown function {node.name!r}", node.pos)
+        args = [_compile(a, functions) for a in node.args]
+        fname, pos = node.name, node.pos
+
+        def call(env: Mapping[str, float]) -> float:
+            try:
+                return float(fn(*[a(env) for a in args]))
+            except (TypeError, ValueError) as exc:
+                raise ExprError(f"{fname}(): {exc}", pos) from None
+
+        return call
+    if isinstance(node, Assign):
+        raise ExprError("assignments cannot be compiled; compile the right-hand side instead")
+    raise TypeError(f"unknown node {node!r}")  # pragma: no cover
+
+
 def _walk(node: Node):
     yield node
     if isinstance(node, Unary):
@@ -174,6 +246,17 @@ class Expression:
         self, functions: Mapping[str, Callable[..., float]] | None = None, **variables: float
     ) -> float:
         return Evaluator(variables, functions).visit(self.tree)
+
+    def compile(self, functions: Mapping[str, Callable[..., float]] | None = None) -> Compiled:
+        """Return a fast callable taking one mapping of variables, for evaluating many rows.
+
+        Unknown functions are reported now; unknown variables when the callable runs.
+
+        >>> total = Expression("qty * unit * (1 - discount)").compile()
+        >>> total({"qty": 2, "unit": 5, "discount": 0}), total({"qty": 4, "unit": 5, "discount": 0.5})
+        (10.0, 10.0)
+        """
+        return _compile(self.tree, {**DEFAULT_FUNCTIONS, **(functions or {})})
 
     def __repr__(self) -> str:
         return f"Expression({self.source!r})"
