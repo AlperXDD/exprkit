@@ -64,8 +64,8 @@ def test_custom_functions():
 @pytest.mark.parametrize(
     "src, message",
     [
-        ("1 +", "unexpected 'end of input'"),
-        ("(1 + 2", "expected rparen"),
+        ("1 +", "the expression ends too early at position 3"),
+        ("(1 + 2", "'(' is never closed at position 0"),
         ("2 $ 3", "unexpected character"),
         ("foo + 1", "unknown variable 'foo'"),
         ("bar(1)", "unknown function 'bar'"),
@@ -73,7 +73,7 @@ def test_custom_functions():
         ("2 ^ 100000", "exponent too large"),
         ("sqrt(-1)", "sqrt()"),
         ("(-8) ^ 0.5", "not a real number"),
-        ("1 2", "unexpected '2'"),
+        ("1 2", "missing operator before '2' (write 1 "),
         ("1.2.3", "malformed number"),
     ],
 )
@@ -103,6 +103,5 @@ def test_repl_session():
     code = run_lines(["x = 4", "x ^ 2", "_ + 1", "oops(", "quit", "1"], out)
     lines = out.getvalue().splitlines()
     assert lines[:3] == ["4", "16", "17"]
-    assert lines[3].startswith("error:")
-    assert len(lines) == 4
+    assert lines[3:] == ["error: the expression ends too early", "  oops(", "       ^"]
     assert code == 1
